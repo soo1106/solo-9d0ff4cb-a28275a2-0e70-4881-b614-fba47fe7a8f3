@@ -1,0 +1,10 @@
+{
+  "n": 128,
+  "well_centers": [[0.375, 0.5], [0.625, 0.5]],
+  "pump_groups": [
+    { "target_flows": [3.0, 3.0], "stop_heads": [0.95, 0.5] },
+    { "target_flows": [0.0, 0.0], "stop_heads": [0.0, 0.0] },
+    { "target_flows": [2.0, 2.0], "stop_heads": [0.2, 0.8] },
+    { "target_flows": [5.0, 5.0], "stop_heads": [0.0, 0.0] }
+  ]
+}

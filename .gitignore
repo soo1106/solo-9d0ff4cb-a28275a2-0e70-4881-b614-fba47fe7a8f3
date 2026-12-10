@@ -1,0 +1,20 @@
+# 构建产物
+/build/
+*.o
+*.so
+*.a
+sandbox-cli
+test_solver
+cpp_demo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 日志与临时文件
+*.log
+/build/server_verify.log
+/tmp/
+.DS_Store

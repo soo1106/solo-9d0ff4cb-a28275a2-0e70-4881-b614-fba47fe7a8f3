@@ -1,0 +1,24 @@
+# 兼容 Docker Compose v1（docker-compose）与 v2（docker compose）；v2 下 version 仅为兼容声明
+version: "3.8"
+
+services:
+  sandbox-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sandbox-trial-api:1.0.0
+    container_name: sandbox-trial-api
+    ports:
+      # 宿主机端口可用 SANDBOX_PORT 覆盖，容器内固定 8000
+      - "${SANDBOX_PORT:-8000}:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - SB_LIB=/app/build/libsandbox.so
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 5s
+      retries: 5
