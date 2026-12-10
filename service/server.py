@@ -20,13 +20,31 @@ import ctypes
 import json
 import os
 import sys
-import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 4 * 1024 * 1024  # 32 组设定的请求远小于此
+
+
+def _constrain_malloc_arenas() -> None:
+    """高并发下 glibc 会为每个线程建立独立 malloc arena 并保留空闲堆页，推高峰值 RSS。
+    这里把 arena 数限制为 1（等价于 MALLOC_ARENA_MAX=1），使并发内存占用有界。
+    必须在大量分配之前调用；环境变量 MALLOC_ARENA_MAX 若已设置则以其为准。"""
+    if os.environ.get("MALLOC_ARENA_MAX"):
+        return
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        # M_ARENA_MAX = -8（glibc mallopt 参数）
+        libc.mallopt.argtypes = [ctypes.c_int, ctypes.c_int]
+        libc.mallopt.restype = ctypes.c_int
+        libc.mallopt(-8, 1)
+    except (OSError, AttributeError):
+        pass  # 非 glibc 平台无此接口，忽略
+
+
+_constrain_malloc_arenas()
 
 
 class SandboxLib:
@@ -36,7 +54,6 @@ class SandboxLib:
         self.path: Path | None = None
         self.version: str = "unknown"
         self._lib: ctypes.CDLL | None = None
-        self._lock = threading.Lock()
         self._load()
 
     def _candidate_paths(self) -> list[Path]:
@@ -109,19 +126,19 @@ class SandboxLib:
                 ensure_ascii=False,
             ).encode("utf-8")
         out_ptr = ctypes.c_void_p()
-        # ctypes 调用本身会释放 GIL；加锁仅为保护对同一库的调用约定（库内无可变全局）
-        with self._lock:
-            status = self._lib.sb_solve_json(body, len(body), ctypes.byref(out_ptr))
-            try:
-                if not out_ptr.value:
-                    return 2, json.dumps(
-                        {"ok": False, "error_code": "INTERNAL", "code": 2,
-                         "error": "求解库未返回结果"},
-                        ensure_ascii=False,
-                    ).encode("utf-8")
-                data = ctypes.string_at(out_ptr.value)
-            finally:
-                self._lib.sb_free_string(ctypes.c_void_p(out_ptr.value))
+        # C++ 库无可变全局求解状态（几何缓存内部自带互斥），多线程可并发直接调用，
+        # 不在服务层加锁，避免并发请求在库外排队。
+        status = self._lib.sb_solve_json(body, len(body), ctypes.byref(out_ptr))
+        try:
+            if not out_ptr.value:
+                return 2, json.dumps(
+                    {"ok": False, "error_code": "INTERNAL", "code": 2,
+                     "error": "求解库未返回结果"},
+                    ensure_ascii=False,
+                ).encode("utf-8")
+            data = ctypes.string_at(out_ptr.value)
+        finally:
+            self._lib.sb_free_string(ctypes.c_void_p(out_ptr.value))
         return int(status), data
 
 

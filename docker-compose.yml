@@ -15,6 +15,8 @@ services:
       - HOST=0.0.0.0
       - PORT=8000
       - SB_LIB=/app/build/libsandbox.so
+      # 限制 glibc 每线程 malloc arena，避免高并发下空闲堆页推高峰值 RSS
+      - MALLOC_ARENA_MAX=1
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]

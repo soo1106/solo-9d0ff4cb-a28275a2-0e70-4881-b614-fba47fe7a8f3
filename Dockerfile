@@ -27,6 +27,7 @@ WORKDIR /app
 ENV SB_LIB=/app/build/libsandbox.so \
     HOST=0.0.0.0 \
     PORT=8000 \
+    MALLOC_ARENA_MAX=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 

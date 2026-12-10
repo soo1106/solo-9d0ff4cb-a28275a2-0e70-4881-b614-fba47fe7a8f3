@@ -1,10 +1,10 @@
 # 砂箱试算 C++ 求解库构建文件（仅需 g++/make，无第三方依赖）
 CXX ?= g++
 CXXSTD ?= c++17
-OPT ?= -O2
+OPT ?= -O3
 WARN ?= -Wall -Wextra -Wpedantic
 
-CPPFLAGS += -std=$(CXXSTD) $(OPT) $(WARN) -Icpp/include
+CPPFLAGS += -std=$(CXXSTD) $(OPT) -march=native $(WARN) -Icpp/include
 PICFLAGS := -fPIC
 
 BUILD := build
